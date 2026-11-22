@@ -1,0 +1,146 @@
+import AppIntents
+import Foundation
+
+struct ClockInIntent: AppIntent {
+    static let title: LocalizedStringResource = "Clock In"
+    static let description = IntentDescription("Starts a shift right now.")
+    static let openAppWhenRun: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let store = TimeStore.shared
+        if let open = store.openShift {
+            let msg = "You're already clocked in. You started at \(Fmt.time(open.start))."
+            return .result(dialog: "\(msg)")
+        }
+        let now = Date()
+        store.clockIn(at: now)
+        let msg = "You're clocked in at \(Fmt.time(now))."
+        return .result(dialog: "\(msg)")
+    }
+}
+
+struct ClockOutIntent: AppIntent {
+    static let title: LocalizedStringResource = "Clock Out"
+    static let description = IntentDescription("Ends your current shift.")
+    static let openAppWhenRun: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let store = TimeStore.shared
+        let now = Date()
+        guard let closed = store.clockOut(at: now) else {
+            return .result(dialog: "You're not clocked in right now.")
+        }
+        let today = store.workedHours(on: now, now: now)
+        var msg = "You're clocked out at \(Fmt.time(now)). You worked \(Fmt.spoken(today)) today."
+        if !PayCalendar.calendar.isDate(closed.start, inSameDayAs: now) {
+            msg = "You're clocked out at \(Fmt.time(now)). That shift started on a different day, \(Fmt.dayTitle(closed.start)) at \(Fmt.time(closed.start)), so check it in the app."
+        }
+        return .result(dialog: "\(msg)")
+    }
+}
+
+struct LogStandbyIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log Standby Time"
+    static let description = IntentDescription("Adds standby hours to today.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Hours", requestValueDialog: IntentDialog("How many hours of standby?"))
+    var hours: Double
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Log \(\.$hours) hours of standby today")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard hours > 0, hours <= 24 else {
+            throw $hours.needsValueError(IntentDialog("Please give a number of hours between 0 and 24."))
+        }
+        let store = TimeStore.shared
+        let now = Date()
+        store.addStandby(hours: hours, on: now)
+        let total = store.dayInfo(for: now).standbyHours
+        let msg = "Logged \(Fmt.spoken(hours)) of standby. Today's standby total is \(Fmt.spoken(total))."
+        return .result(dialog: "\(msg)")
+    }
+}
+
+struct WeeklyPaycheckIntent: AppIntent {
+    static let title: LocalizedStringResource = "This Week's Paycheck"
+    static let description = IntentDescription("Tells you your estimated pay for the current Sunday–Saturday pay period.")
+    static let openAppWhenRun: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let store = TimeStore.shared
+        let s = store.summary(containing: Date())
+
+        var msg = "So far this week your paycheck is \(Fmt.currency(s.grossPay)) before taxes, for \(Fmt.spoken(s.workedHours)) worked"
+        if s.overtimeHours > 0 {
+            msg += ", including \(Fmt.spoken(s.overtimeHours)) of overtime"
+        }
+        msg += "."
+        if s.settings.deductionPercent > 0 {
+            msg += " After deductions, that's about \(Fmt.currency(s.estimatedTakeHome))."
+        }
+        if store.isClockedIn {
+            msg += " That counts your current shift up to now."
+        }
+        return .result(dialog: "\(msg)")
+    }
+}
+
+struct WorkTimeShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: ClockInIntent(),
+            phrases: [
+                "Clock me in with \(.applicationName)",
+                "Clock in with \(.applicationName)",
+                "Clock in on \(.applicationName)",
+                "\(.applicationName) clock in",
+                "Start my shift in \(.applicationName)"
+            ],
+            shortTitle: "Clock In",
+            systemImageName: "play.circle.fill"
+        )
+        AppShortcut(
+            intent: ClockOutIntent(),
+            phrases: [
+                "Clock me out with \(.applicationName)",
+                "Clock out with \(.applicationName)",
+                "Clock out on \(.applicationName)",
+                "\(.applicationName) clock out",
+                "End my shift in \(.applicationName)"
+            ],
+            shortTitle: "Clock Out",
+            systemImageName: "stop.circle.fill"
+        )
+        AppShortcut(
+            intent: LogStandbyIntent(),
+            phrases: [
+                "Log standby with \(.applicationName)",
+                "Log standby time in \(.applicationName)",
+                "Add standby in \(.applicationName)",
+                "\(.applicationName) standby"
+            ],
+            shortTitle: "Log Standby",
+            systemImageName: "antenna.radiowaves.left.and.right"
+        )
+        AppShortcut(
+            intent: WeeklyPaycheckIntent(),
+            phrases: [
+                "What's my paycheck in \(.applicationName)",
+                "What's my paycheck this week in \(.applicationName)",
+                "How much did I make this week in \(.applicationName)",
+                "\(.applicationName) paycheck"
+            ],
+            shortTitle: "This Week's Pay",
+            systemImageName: "dollarsign.circle.fill"
+        )
+    }
+
+    static let shortcutTileColor: ShortcutTileColor = .blue
+}

@@ -1,0 +1,199 @@
+import Foundation
+
+/// Single source of truth for the app and the Siri intents (they run in the same process).
+@MainActor
+final class TimeStore: ObservableObject {
+    static let shared = TimeStore()
+
+    @Published private(set) var data = AppData()
+
+    private let fileURL: URL
+
+    private static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.dateEncodingStrategy = .iso8601
+        e.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return e
+    }()
+
+    private static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .iso8601
+        return d
+    }()
+
+    private init() {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        fileURL = dir.appendingPathComponent("worktime.json")
+        load()
+    }
+
+    // MARK: - Persistence
+
+    private func load() {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
+        do {
+            let raw = try Data(contentsOf: fileURL)
+            data = try Self.decoder.decode(AppData.self, from: raw)
+        } catch {
+            // Never silently lose data: keep a copy of the unreadable file before starting fresh.
+            let backup = fileURL.deletingLastPathComponent()
+                .appendingPathComponent("worktime-unreadable-\(Int(Date().timeIntervalSince1970)).json")
+            try? FileManager.default.copyItem(at: fileURL, to: backup)
+        }
+    }
+
+    private func save() {
+        do {
+            let raw = try Self.encoder.encode(data)
+            try raw.write(to: fileURL, options: .atomic)
+        } catch {
+            print("WorkTime save failed: \(error)")
+        }
+    }
+
+    /// Writes a copy of all data to a temp file for sharing/backups.
+    func exportFileURL() -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("WorkTime-Backup-\(PayCalendar.dayKey(Date())).json")
+        if let raw = try? Self.encoder.encode(data) {
+            try? raw.write(to: url, options: .atomic)
+        }
+        return url
+    }
+
+    func importBackup(from url: URL) throws {
+        let raw = try Data(contentsOf: url)
+        data = try Self.decoder.decode(AppData.self, from: raw)
+        save()
+    }
+
+    // MARK: - Clock
+
+    var openShift: Shift? { data.shifts.first { $0.end == nil } }
+    var isClockedIn: Bool { openShift != nil }
+
+    /// Returns false if already clocked in.
+    @discardableResult
+    func clockIn(at date: Date = Date()) -> Bool {
+        guard openShift == nil else { return false }
+        data.shifts.append(Shift(start: date, end: nil))
+        save()
+        return true
+    }
+
+    /// Returns the shift that was closed, or nil if not clocked in.
+    @discardableResult
+    func clockOut(at date: Date = Date()) -> Shift? {
+        guard let idx = data.shifts.firstIndex(where: { $0.end == nil }) else { return nil }
+        data.shifts[idx].end = max(date, data.shifts[idx].start)
+        let closed = data.shifts[idx]
+        save()
+        return closed
+    }
+
+    // MARK: - Shifts
+
+    func shifts(on day: Date) -> [Shift] {
+        let start = PayCalendar.startOfDay(day)
+        let end = PayCalendar.addDays(1, to: start)
+        return data.shifts
+            .filter { $0.start >= start && $0.start < end }
+            .sorted { $0.start < $1.start }
+    }
+
+    func workedHours(on day: Date, now: Date = Date()) -> Double {
+        shifts(on: day).reduce(0) { $0 + $1.hours(asOf: now) }
+    }
+
+    func contains(_ shift: Shift) -> Bool {
+        data.shifts.contains { $0.id == shift.id }
+    }
+
+    func upsert(_ shift: Shift) {
+        if let idx = data.shifts.firstIndex(where: { $0.id == shift.id }) {
+            data.shifts[idx] = shift
+        } else {
+            data.shifts.append(shift)
+        }
+        save()
+    }
+
+    func delete(_ shift: Shift) {
+        data.shifts.removeAll { $0.id == shift.id }
+        save()
+    }
+
+    // MARK: - Day info (standby + notes)
+
+    func dayInfo(for day: Date) -> DayInfo {
+        data.days[PayCalendar.dayKey(day)] ?? DayInfo()
+    }
+
+    private func updateDay(_ day: Date, _ change: (inout DayInfo) -> Void) {
+        let key = PayCalendar.dayKey(day)
+        var info = data.days[key] ?? DayInfo()
+        change(&info)
+        data.days[key] = info.isEmpty ? nil : info
+        save()
+    }
+
+    func addStandby(hours: Double, on day: Date = Date()) {
+        updateDay(day) { $0.standbyHours = max(0, $0.standbyHours + hours) }
+    }
+
+    func setStandby(hours: Double, on day: Date) {
+        updateDay(day) { $0.standbyHours = max(0, hours) }
+    }
+
+    func setNote(_ note: String, on day: Date) {
+        updateDay(day) { $0.note = note }
+    }
+
+    // MARK: - Settings
+
+    func updateSettings(_ settings: PaySettings) {
+        data.settings = settings
+        save()
+    }
+
+    // MARK: - Pay period math
+
+    func summary(containing date: Date, now: Date = Date()) -> PeriodSummary {
+        summary(periodStart: PayCalendar.periodStart(containing: date), now: now)
+    }
+
+    /// Worked hours = clocked shifts that start inside the Sun–Sat period.
+    /// Standby is tracked separately and is not part of pay or overtime.
+    func summary(periodStart start: Date, now: Date = Date()) -> PeriodSummary {
+        let end = PayCalendar.addDays(7, to: start)
+        let worked = data.shifts
+            .filter { $0.start >= start && $0.start < end }
+            .reduce(0) { $0 + $1.hours(asOf: now) }
+        let standby = PayCalendar.days(inPeriodStarting: start)
+            .reduce(0) { $0 + dayInfo(for: $1).standbyHours }
+
+        let s = data.settings
+        let regular = min(worked, s.overtimeAfterHours)
+        let overtime = max(0, worked - s.overtimeAfterHours)
+        let regularPay = regular * s.hourlyRate
+        let overtimePay = overtime * s.hourlyRate * s.overtimeMultiplier
+        let gross = regularPay + overtimePay
+        let takeHome = gross * (1 - min(max(s.deductionPercent, 0), 100) / 100)
+
+        return PeriodSummary(
+            start: start,
+            lastDay: PayCalendar.addDays(6, to: start),
+            workedHours: worked,
+            standbyHours: standby,
+            regularHours: regular,
+            overtimeHours: overtime,
+            regularPay: regularPay,
+            overtimePay: overtimePay,
+            grossPay: gross,
+            estimatedTakeHome: takeHome,
+            settings: s
+        )
+    }
+}
