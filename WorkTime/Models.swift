@@ -15,6 +15,7 @@ struct Shift: Codable, Identifiable, Hashable {
 /// Per-day extras: standby hours and a note.
 struct DayInfo: Codable, Hashable {
     var standbyHours: Double = 0
+    var holidayHours: Double = 0
     var note: String = ""
 
     init() {}
@@ -22,10 +23,11 @@ struct DayInfo: Codable, Hashable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         standbyHours = try c.decodeIfPresent(Double.self, forKey: .standbyHours) ?? 0
+        holidayHours = try c.decodeIfPresent(Double.self, forKey: .holidayHours) ?? 0
         note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
     }
 
-    var isEmpty: Bool { standbyHours == 0 && note.isEmpty }
+    var isEmpty: Bool { standbyHours == 0 && holidayHours == 0 && note.isEmpty }
 }
 
 struct PaySettings: Codable, Hashable {
@@ -67,10 +69,12 @@ struct PeriodSummary {
     var lastDay: Date
     var workedHours: Double
     var standbyHours: Double
+    var holidayHours: Double
     var regularHours: Double
     var overtimeHours: Double
     var regularPay: Double
     var overtimePay: Double
+    var holidayPay: Double
     var grossPay: Double
     var estimatedTakeHome: Double
     var settings: PaySettings
@@ -122,6 +126,14 @@ enum Fmt {
 
     static func hours(_ h: Double) -> String {
         String(format: "%.2f", h)
+    }
+
+    /// "9", "9.5", "9.25" — the style used on the paper timesheet.
+    static func trimmed(_ h: Double) -> String {
+        var t = String(format: "%.2f", (h * 100).rounded() / 100)
+        while t.hasSuffix("0") { t.removeLast() }
+        if t.hasSuffix(".") { t.removeLast() }
+        return t
     }
 
     static func currency(_ v: Double) -> String {

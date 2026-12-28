@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var loaded = false
     @State private var showImporter = false
     @State private var importMessage: String?
+    @State private var templateLoaded = TimesheetRenderer.hasTemplate
     @FocusState private var focusedField: Field?
 
     private enum Field: Hashable { case rate, threshold, multiplier, deduction }
@@ -52,11 +53,24 @@ struct SettingsView: View {
                     Text("“Hey Siri, log standby with Work Time”")
                     Text("“Hey Siri, what's my paycheck in Work Time”")
                     Text("“Hey Siri, copy my hours for last week in Work Time”")
+                    Text("“Hey Siri, make my timesheet in Work Time”")
                     ShortcutsLink()
                 } header: {
                     Text("Siri")
                 } footer: {
                     Text("To say just “Hey Siri, clock me in,” make a shortcut in the Shortcuts app named “Clock me in” that runs Work Time's Clock In action. Do the same for the others.")
+                }
+
+                Section {
+                    LabeledContent("Form Image") {
+                        Text(templateLoaded ? "Loaded" : "Not loaded")
+                            .foregroundStyle(templateLoaded ? .green : .orange)
+                    }
+                    TemplateImportButton { templateLoaded = TimesheetRenderer.hasTemplate }
+                } header: {
+                    Text("Timesheet")
+                } footer: {
+                    Text("The blank form with your header and signature. It stays on this phone only.")
                 }
 
                 Section("Data") {

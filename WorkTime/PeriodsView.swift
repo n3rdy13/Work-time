@@ -45,6 +45,9 @@ struct PeriodsView: View {
                     LabeledContent("Worked", value: "\(Fmt.hours(s.workedHours)) h")
                     LabeledContent("Regular", value: "\(Fmt.hours(s.regularHours)) h · \(Fmt.currency(s.regularPay))")
                     LabeledContent("Overtime", value: "\(Fmt.hours(s.overtimeHours)) h · \(Fmt.currency(s.overtimePay))")
+                    if s.holidayHours > 0 {
+                        LabeledContent("Holiday", value: "\(Fmt.hours(s.holidayHours)) h · \(Fmt.currency(s.holidayPay))")
+                    }
                     LabeledContent("Standby", value: "\(Fmt.hours(s.standbyHours)) h")
                     LabeledContent("Gross Pay") {
                         Text(Fmt.currency(s.grossPay)).bold().foregroundStyle(.blue)
@@ -56,6 +59,11 @@ struct PeriodsView: View {
 
                 Section {
                     Button {
+                        AppRouter.shared.timesheet = TimesheetRequest(periodStart: periodStart)
+                    } label: {
+                        Label("Make Timesheet", systemImage: "doc.richtext")
+                    }
+                    Button {
                         UIPasteboard.general.string = store.hoursListText(periodStart: periodStart)
                         copied = true
                     } label: {
@@ -66,7 +74,7 @@ struct PeriodsView: View {
                         Label("Share Hours List", systemImage: "square.and.arrow.up")
                     }
                 } footer: {
-                    Text("Each day's clock-in and clock-out times for this week, ready to paste.")
+                    Text("Make Timesheet fills in the form for this week. The hours list is each day's times, ready to paste.")
                 }
 
                 Section("Days") {
@@ -108,6 +116,11 @@ struct DayRow: View {
                     .monospacedDigit()
                     .foregroundStyle(worked > 0 ? Color.primary : Color.secondary)
             }
+            if info.holidayHours > 0 {
+                Text("Holiday \(Fmt.hours(info.holidayHours)) h")
+                    .font(.caption)
+                    .foregroundStyle(.teal)
+            }
             if info.standbyHours > 0 {
                 Text("Standby \(Fmt.hours(info.standbyHours)) h")
                     .font(.caption)
@@ -129,6 +142,7 @@ struct DayEditView: View {
 
     @State private var editingShift: Shift?
     @State private var standby: Double = 0
+    @State private var holiday: Double = 0
     @State private var note: String = ""
     @State private var loaded = false
 
@@ -177,6 +191,21 @@ struct DayEditView: View {
                 .buttonStyle(.bordered)
             }
 
+            Section {
+                Stepper(value: $holiday, in: 0...24, step: 0.25) {
+                    Text("\(Fmt.hours(holiday)) hours").monospacedDigit()
+                }
+                HStack {
+                    Button("8 hrs") { holiday = 8 }
+                    Button("Clear") { holiday = 0 }
+                }
+                .buttonStyle(.bordered)
+            } header: {
+                Text("Holiday Pay")
+            } footer: {
+                Text("Added to the day's total on the timesheet and paid at your regular rate. A day with only holiday pay shows HOLIDAY on the timesheet.")
+            }
+
             Section("Note") {
                 TextField("Job details, work order…", text: $note, axis: .vertical)
             }
@@ -191,11 +220,15 @@ struct DayEditView: View {
             guard !loaded else { return }
             let info = store.dayInfo(for: day)
             standby = info.standbyHours
+            holiday = info.holidayHours
             note = info.note
             loaded = true
         }
         .onChange(of: standby) { _, newValue in
             if loaded { store.setStandby(hours: newValue, on: day) }
+        }
+        .onChange(of: holiday) { _, newValue in
+            if loaded { store.setHoliday(hours: newValue, on: day) }
         }
         .onChange(of: note) { _, newValue in
             if loaded { store.setNote(newValue, on: day) }

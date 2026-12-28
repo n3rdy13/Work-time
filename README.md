@@ -9,10 +9,17 @@ A simple time clock app with Siri support. Pay periods run Sunday through Saturd
   - "Hey Siri, log standby with Work Time" (Siri asks how many hours)
   - "Hey Siri, what's my paycheck in Work Time"
   - "Hey Siri, copy my hours in Work Time" (this week) or "…copy my hours for last week in Work Time." Siri copies a day-by-day list of clock-in and clock-out times to the clipboard, ready to paste. The Pay Periods tab has a Copy Hours List button too.
+- "Hey Siri, make my timesheet in Work Time" opens the filled-in timesheet. On a Saturday it shows this week; on any other day it shows last week. You can also say "…for this week" or "…for last week," or tap **Make Timesheet** in the Pay Periods tab. Share it to print, save to Photos, or send it.
 - **Clock tab:** shows a big clock in/out button, a live shift timer, today's hours, and this pay period's estimated pay.
 - **Pay Periods tab:** go back and forth between weeks. Tap any day to add, edit, or delete shifts, set standby hours, or add a note.
 - **Pay:** hourly rate, with overtime at 1.5x for hours over 40 in each Sun–Sat week. You can change all of these in Settings. An optional deductions % gives a rough take-home estimate.
-- **Standby:** tracked separately. It isn't counted in pay or overtime.
+- **Standby:** tracked separately. It isn't counted in pay or overtime. On the timesheet it goes in the STANDBY column and isn't added to the totals.
+- **Holiday pay:** set holiday hours on any day. They go into that day's total on the timesheet and are paid at the regular rate, without counting toward overtime.
+
+## Timesheet
+The form is a photo of the paper form, with the header and signature already on it. Because it has a signature and personal details, it is **not** in this repo. Load it once in the app under Settings → Timesheet → Choose Form Image, and it stays on the phone.
+
+The app types the week's entries in blue Liberation Sans, using the same font, color and positions as earlier sheets. Time In is the first clock-in of the day and Time Out is the last clock-out. Any time between shifts goes in Less Lunch. The header (customer, report-to, name) is part of the photo, so changing it means replacing the image.
 - **Backup:** export a backup to Files, and restore from it.
 
 ## Build it on GitHub

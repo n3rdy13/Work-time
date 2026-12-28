@@ -147,6 +147,10 @@ final class TimeStore: ObservableObject {
         updateDay(day) { $0.standbyHours = max(0, hours) }
     }
 
+    func setHoliday(hours: Double, on day: Date) {
+        updateDay(day) { $0.holidayHours = max(0, hours) }
+    }
+
     func setNote(_ note: String, on day: Date) {
         updateDay(day) { $0.note = note }
     }
@@ -191,6 +195,10 @@ final class TimeStore: ObservableObject {
                 line += ranges.joined(separator: ", ")
                 line += " (\(Fmt.hours(worked)) hrs)"
             }
+            let holiday = dayInfo(for: day).holidayHours
+            if holiday > 0 {
+                line += " | Holiday \(Fmt.hours(holiday)) hrs"
+            }
             if standby > 0 {
                 line += " | Standby \(Fmt.hours(standby)) hrs"
             }
@@ -219,13 +227,17 @@ final class TimeStore: ObservableObject {
             .reduce(0) { $0 + $1.hours(asOf: now) }
         let standby = PayCalendar.days(inPeriodStarting: start)
             .reduce(0) { $0 + dayInfo(for: $1).standbyHours }
+        let holiday = PayCalendar.days(inPeriodStarting: start)
+            .reduce(0) { $0 + dayInfo(for: $1).holidayHours }
 
         let s = data.settings
         let regular = min(worked, s.overtimeAfterHours)
         let overtime = max(0, worked - s.overtimeAfterHours)
         let regularPay = regular * s.hourlyRate
         let overtimePay = overtime * s.hourlyRate * s.overtimeMultiplier
-        let gross = regularPay + overtimePay
+        // Holiday hours are paid at the regular rate and don't count toward overtime.
+        let holidayPay = holiday * s.hourlyRate
+        let gross = regularPay + overtimePay + holidayPay
         let takeHome = gross * (1 - min(max(s.deductionPercent, 0), 100) / 100)
 
         return PeriodSummary(
@@ -233,10 +245,12 @@ final class TimeStore: ObservableObject {
             lastDay: PayCalendar.addDays(6, to: start),
             workedHours: worked,
             standbyHours: standby,
+            holidayHours: holiday,
             regularHours: regular,
             overtimeHours: overtime,
             regularPay: regularPay,
             overtimePay: overtimePay,
+            holidayPay: holidayPay,
             grossPay: gross,
             estimatedTakeHome: takeHome,
             settings: s

@@ -41,6 +41,27 @@ struct HoursListIntent: AppIntent {
     }
 }
 
+struct MakeTimesheetIntent: AppIntent {
+    static let title: LocalizedStringResource = "Make Timesheet"
+    static let description = IntentDescription("Opens the filled-in timesheet for a week so you can print, share, or save it.")
+    static let openAppWhenRun: Bool = true
+
+    @Parameter(title: "Week")
+    var week: WeekChoice?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Make timesheet for \(\.$week)")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        // No week given: Saturday means this week, any other day means last week.
+        let start = week?.periodStart ?? TimesheetRenderer.defaultPeriodStart()
+        AppRouter.shared.timesheet = TimesheetRequest(periodStart: start)
+        return .result()
+    }
+}
+
 struct HoursListSnippet: View {
     let text: String
 
@@ -132,6 +153,9 @@ struct WeeklyPaycheckIntent: AppIntent {
         if s.overtimeHours > 0 {
             msg += ", including \(Fmt.spoken(s.overtimeHours)) of overtime"
         }
+        if s.holidayHours > 0 {
+            msg += ", plus \(Fmt.spoken(s.holidayHours)) of holiday pay"
+        }
         msg += "."
         if s.settings.deductionPercent > 0 {
             msg += " After deductions, that's about \(Fmt.currency(s.estimatedTakeHome))."
@@ -202,6 +226,17 @@ struct WorkTimeShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Copy Hours List",
             systemImageName: "doc.on.doc.fill"
+        )
+        AppShortcut(
+            intent: MakeTimesheetIntent(),
+            phrases: [
+                "Make my timesheet in \(.applicationName)",
+                "Make my timesheet for \(\.$week) in \(.applicationName)",
+                "Show my timesheet in \(.applicationName)",
+                "\(.applicationName) timesheet"
+            ],
+            shortTitle: "Make Timesheet",
+            systemImageName: "doc.richtext.fill"
         )
     }
 

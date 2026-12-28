@@ -3,16 +3,20 @@ import SwiftUI
 @main
 struct WorkTimeApp: App {
     @StateObject private var store = TimeStore.shared
+    @StateObject private var router = AppRouter.shared
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environmentObject(store)
+                .environmentObject(router)
         }
     }
 }
 
 struct ContentView: View {
+    @EnvironmentObject private var router: AppRouter
+
     var body: some View {
         TabView {
             ClockView()
@@ -21,6 +25,10 @@ struct ContentView: View {
                 .tabItem { Label("Pay Periods", systemImage: "calendar") }
             SettingsView()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
+        }
+        .sheet(item: $router.timesheet) { request in
+            TimesheetView(periodStart: request.periodStart)
+                .environmentObject(TimeStore.shared)
         }
     }
 }
