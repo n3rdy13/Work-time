@@ -1,8 +1,10 @@
 import SwiftUI
+import UIKit
 
 struct PeriodsView: View {
     @EnvironmentObject private var store: TimeStore
     @State private var offset = 0 // 0 = current pay period, -1 = last week, ...
+    @State private var copied = false
 
     private var periodStart: Date {
         PayCalendar.addDays(7 * offset, to: PayCalendar.periodStart(containing: Date()))
@@ -52,6 +54,21 @@ struct PeriodsView: View {
                     }
                 }
 
+                Section {
+                    Button {
+                        UIPasteboard.general.string = store.hoursListText(periodStart: periodStart)
+                        copied = true
+                    } label: {
+                        Label(copied ? "Copied!" : "Copy Hours List",
+                              systemImage: copied ? "checkmark.circle.fill" : "doc.on.doc")
+                    }
+                    ShareLink(item: store.hoursListText(periodStart: periodStart)) {
+                        Label("Share Hours List", systemImage: "square.and.arrow.up")
+                    }
+                } footer: {
+                    Text("Each day's clock-in and clock-out times for this week, ready to paste.")
+                }
+
                 Section("Days") {
                     ForEach(PayCalendar.days(inPeriodStarting: periodStart), id: \.self) { day in
                         NavigationLink {
@@ -63,6 +80,7 @@ struct PeriodsView: View {
                 }
             }
             .navigationTitle("Pay Periods")
+            .onChange(of: offset) { _, _ in copied = false }
             .toolbar {
                 if offset != 0 {
                     Button("This Week") { offset = 0 }

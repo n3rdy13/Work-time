@@ -51,6 +51,7 @@ struct SettingsView: View {
                     Text("“Hey Siri, clock me out with Work Time”")
                     Text("“Hey Siri, log standby with Work Time”")
                     Text("“Hey Siri, what's my paycheck in Work Time”")
+                    Text("“Hey Siri, copy my hours for last week in Work Time”")
                     ShortcutsLink()
                 } header: {
                     Text("Siri")

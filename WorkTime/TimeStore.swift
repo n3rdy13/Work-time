@@ -158,6 +158,52 @@ final class TimeStore: ObservableObject {
         save()
     }
 
+    // MARK: - Copyable hours list
+
+    /// One line per day with clock-in/out times, for pasting into a chat or online form.
+    func hoursListText(periodStart start: Date, now: Date = Date()) -> String {
+        let days = PayCalendar.days(inPeriodStarting: start)
+        var lines = ["Hours for \(Fmt.listDate(days[0])) - \(Fmt.listDate(days[6]))"]
+        var totalWorked = 0.0
+        var totalStandby = 0.0
+
+        for day in days {
+            let dayShifts = shifts(on: day)
+            let standby = dayInfo(for: day).standbyHours
+            let worked = dayShifts.reduce(0) { $0 + $1.hours(asOf: now) }
+            totalWorked += worked
+            totalStandby += standby
+
+            var line = "\(Fmt.listDay(day)): "
+            if dayShifts.isEmpty {
+                line += "Off"
+            } else {
+                let ranges = dayShifts.map { shift -> String in
+                    let endText: String
+                    if let end = shift.end {
+                        let nextDay = !PayCalendar.calendar.isDate(end, inSameDayAs: shift.start)
+                        endText = Fmt.plainTime(end) + (nextDay ? " (next day)" : "")
+                    } else {
+                        endText = "still clocked in"
+                    }
+                    return "\(Fmt.plainTime(shift.start)) - \(endText)"
+                }
+                line += ranges.joined(separator: ", ")
+                line += " (\(Fmt.hours(worked)) hrs)"
+            }
+            if standby > 0 {
+                line += " | Standby \(Fmt.hours(standby)) hrs"
+            }
+            lines.append(line)
+        }
+
+        lines.append("Total worked: \(Fmt.hours(totalWorked)) hrs")
+        if totalStandby > 0 {
+            lines.append("Total standby: \(Fmt.hours(totalStandby)) hrs")
+        }
+        return lines.joined(separator: "\n")
+    }
+
     // MARK: - Pay period math
 
     func summary(containing date: Date, now: Date = Date()) -> PeriodSummary {

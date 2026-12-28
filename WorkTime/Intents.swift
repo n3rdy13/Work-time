@@ -1,5 +1,56 @@
 import AppIntents
 import Foundation
+import SwiftUI
+import UIKit
+
+enum WeekChoice: String, AppEnum {
+    case thisWeek
+    case lastWeek
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Week"
+    static let caseDisplayRepresentations: [WeekChoice: DisplayRepresentation] = [
+        .thisWeek: "This Week",
+        .lastWeek: "Last Week"
+    ]
+
+    var periodStart: Date {
+        let current = PayCalendar.periodStart(containing: Date())
+        return self == .lastWeek ? PayCalendar.addDays(-7, to: current) : current
+    }
+}
+
+struct HoursListIntent: AppIntent {
+    static let title: LocalizedStringResource = "Copy Hours List"
+    static let description = IntentDescription("Copies each day's clock-in and clock-out times for a Sunday–Saturday week so you can paste them anywhere.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Week", default: .thisWeek)
+    var week: WeekChoice
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Copy hours list for \(\.$week)")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetView {
+        let start = week.periodStart
+        let text = TimeStore.shared.hoursListText(periodStart: start)
+        UIPasteboard.general.string = text
+        let msg = "I copied your hours for \(Fmt.shortDay(start)) through \(Fmt.shortDay(PayCalendar.addDays(6, to: start))). Paste them wherever you need."
+        return .result(value: text, dialog: "\(msg)", view: HoursListSnippet(text: text))
+    }
+}
+
+struct HoursListSnippet: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(.footnote, design: .monospaced))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+    }
+}
 
 struct ClockInIntent: AppIntent {
     static let title: LocalizedStringResource = "Clock In"
@@ -139,6 +190,18 @@ struct WorkTimeShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "This Week's Pay",
             systemImageName: "dollarsign.circle.fill"
+        )
+        AppShortcut(
+            intent: HoursListIntent(),
+            phrases: [
+                "Copy my hours in \(.applicationName)",
+                "Copy my hours for \(\.$week) in \(.applicationName)",
+                "Give me my hours list in \(.applicationName)",
+                "Give me my hours for \(\.$week) in \(.applicationName)",
+                "\(.applicationName) hours list"
+            ],
+            shortTitle: "Copy Hours List",
+            systemImageName: "doc.on.doc.fill"
         )
     }
 

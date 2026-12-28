@@ -8,6 +8,7 @@ A simple time clock app with Siri support. Pay periods run Sunday through Saturd
   - "Hey Siri, clock me out with Work Time"
   - "Hey Siri, log standby with Work Time" (Siri asks how many hours)
   - "Hey Siri, what's my paycheck in Work Time"
+  - "Hey Siri, copy my hours in Work Time" (this week) or "…copy my hours for last week in Work Time." Siri copies a day-by-day list of clock-in and clock-out times to the clipboard, ready to paste. The Pay Periods tab has a Copy Hours List button too.
 - **Clock tab:** shows a big clock in/out button, a live shift timer, today's hours, and this pay period's estimated pay.
 - **Pay Periods tab:** go back and forth between weeks. Tap any day to add, edit, or delete shifts, set standby hours, or add a note.
 - **Pay:** hourly rate, with overtime at 1.5x for hours over 40 in each Sun–Sat week. You can change all of these in Settings. An optional deductions % gives a rough take-home estimate.

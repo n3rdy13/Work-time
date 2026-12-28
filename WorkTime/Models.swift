@@ -144,6 +144,22 @@ enum Fmt {
         return String(format: "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
     }
 
+    private static func posix(_ format: String) -> DateFormatter {
+        let f = DateFormatter()
+        f.calendar = PayCalendar.calendar
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = format
+        return f
+    }
+
+    /// Plain-ASCII time ("7:30 AM") so it pastes cleanly into web forms.
+    static func plainTime(_ d: Date) -> String { posix("h:mm a").string(from: d) }
+    /// "Mon 12/22"
+    static func listDay(_ d: Date) -> String { posix("EEE M/d").string(from: d) }
+    /// "Sun 12/21/2026"
+    static func listDate(_ d: Date) -> String { posix("EEE M/d/yyyy").string(from: d) }
+
     static func dayTitle(_ d: Date) -> String {
         d.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
     }
