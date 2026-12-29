@@ -7,6 +7,9 @@ struct SettingsView: View {
     @State private var settings = PaySettings()
     @State private var loaded = false
     @State private var showImporter = false
+    @State private var importTarget = ImportTarget.backup
+
+    private enum ImportTarget { case backup, template }
     @State private var importMessage: String?
     @State private var templateLoaded = TimesheetRenderer.hasTemplate
     @FocusState private var focusedField: Field?
@@ -71,7 +74,16 @@ struct SettingsView: View {
                         Text(templateLoaded ? "Loaded" : "Not loaded")
                             .foregroundStyle(templateLoaded ? .green : .orange)
                     }
-                    TemplateImportButton { templateLoaded = TimesheetRenderer.hasTemplate }
+                    TemplateImportButtons(
+                        onPickFile: {
+                            importTarget = .template
+                            showImporter = true
+                        },
+                        onResult: { text in
+                            templateLoaded = TimesheetRenderer.hasTemplate
+                            importMessage = text
+                        }
+                    )
                 } header: {
                     Text("Timesheet")
                 } footer: {
@@ -83,6 +95,7 @@ struct SettingsView: View {
                         Label("Export Backup", systemImage: "square.and.arrow.up")
                     }
                     Button {
+                        importTarget = .backup
                         showImporter = true
                     } label: {
                         Label("Restore From Backup", systemImage: "square.and.arrow.down")
@@ -104,8 +117,17 @@ struct SettingsView: View {
             .onChange(of: settings) { _, newValue in
                 if loaded { store.updateSettings(newValue) }
             }
-            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
+            .fileImporter(isPresented: $showImporter,
+                          allowedContentTypes: importTarget == .template ? [.image] : [.json]) { result in
                 switch result {
+                case .success(let url) where importTarget == .template:
+                    do {
+                        try TimesheetRenderer.importTemplate(from: url)
+                        templateLoaded = TimesheetRenderer.hasTemplate
+                        importMessage = "Timesheet form loaded."
+                    } catch {
+                        importMessage = error.localizedDescription
+                    }
                 case .success(let url):
                     let scoped = url.startAccessingSecurityScopedResource()
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }

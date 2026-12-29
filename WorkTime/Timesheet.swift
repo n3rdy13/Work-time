@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import CoreText
 import UniformTypeIdentifiers
+import PhotosUI
 
 // MARK: - Data for one paper timesheet
 
@@ -102,7 +103,10 @@ enum TimesheetRenderer {
     static func importTemplate(from url: URL) throws {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let data = try Data(contentsOf: url)
+        try importTemplate(data: try Data(contentsOf: url))
+    }
+
+    static func importTemplate(data: Data) throws {
         guard let image = UIImage(data: data), image.size.width >= 1000 else {
             throw TemplateError(errorDescription: "That doesn't look like the timesheet form image.")
         }
@@ -199,36 +203,35 @@ enum TimesheetRenderer {
 
 // MARK: - Loading the form image
 
-struct TemplateImportButton: View {
-    var onLoaded: () -> Void = {}
-    @State private var showImporter = false
-    @State private var errorText: String?
+/// Photos picker + a Files button. The Files button only asks the parent to show
+/// its file importer: a screen can only have one working .fileImporter, so the
+/// parent owns it. Results come back as a message for the parent's alert.
+struct TemplateImportButtons: View {
+    var onPickFile: () -> Void
+    var onResult: (String) -> Void
+    @State private var photoItem: PhotosPickerItem?
 
     var body: some View {
-        Button {
-            showImporter = true
-        } label: {
-            Label(TimesheetRenderer.hasTemplate ? "Replace Form Image" : "Choose Form Image",
-                  systemImage: "photo.badge.plus")
+        PhotosPicker(selection: $photoItem, matching: .images) {
+            Label("Choose Form from Photos", systemImage: "photo.on.rectangle")
         }
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.png, .jpeg, .image]) { result in
-            switch result {
-            case .success(let url):
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            Task { @MainActor in
                 do {
-                    try TimesheetRenderer.importTemplate(from: url)
-                    onLoaded()
+                    guard let data = try await item.loadTransferable(type: Data.self) else {
+                        throw TimesheetRenderer.TemplateError(errorDescription: "Couldn't read that photo.")
+                    }
+                    try TimesheetRenderer.importTemplate(data: data)
+                    onResult("Timesheet form loaded.")
                 } catch {
-                    errorText = error.localizedDescription
+                    onResult(error.localizedDescription)
                 }
-            case .failure(let error):
-                errorText = error.localizedDescription
+                photoItem = nil
             }
         }
-        .alert(errorText ?? "", isPresented: Binding(
-            get: { errorText != nil },
-            set: { if !$0 { errorText = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
+        Button(action: onPickFile) {
+            Label("Choose Form from Files", systemImage: "folder")
         }
     }
 }
@@ -256,6 +259,8 @@ struct TimesheetView: View {
     @State private var image: UIImage?
     @State private var fileURL: URL?
     @State private var failed = false
+    @State private var showFileImporter = false
+    @State private var message: String?
 
     init(periodStart: Date) {
         _periodStart = State(initialValue: periodStart)
@@ -300,9 +305,15 @@ struct TimesheetView: View {
                     ContentUnavailableView {
                         Label("Load the timesheet form", systemImage: "doc.badge.plus")
                     } description: {
-                        Text("Choose the blank form image (Timesheet-Form.png) from Files. You only need to do this once.")
+                        Text("Choose the blank form image (Timesheet-Form.png) from Photos or Files. You only need to do this once.")
                     } actions: {
-                        TemplateImportButton { render() }
+                        TemplateImportButtons(
+                            onPickFile: { showFileImporter = true },
+                            onResult: { text in
+                                render()
+                                if failed { message = text }
+                            }
+                        )
                     }
                 } else {
                     ProgressView().frame(maxHeight: .infinity)
@@ -328,6 +339,25 @@ struct TimesheetView: View {
                 }
             }
             .task(id: periodStart) { render() }
+            .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.image]) { result in
+                switch result {
+                case .success(let url):
+                    do {
+                        try TimesheetRenderer.importTemplate(from: url)
+                        render()
+                    } catch {
+                        message = error.localizedDescription
+                    }
+                case .failure(let error):
+                    message = error.localizedDescription
+                }
+            }
+            .alert(message ?? "", isPresented: Binding(
+                get: { message != nil },
+                set: { if !$0 { message = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            }
         }
     }
 

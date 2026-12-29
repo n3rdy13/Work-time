@@ -18,7 +18,7 @@ A simple time clock app with Siri support. Pay periods run Sunday through Saturd
 - **Holiday pay:** set holiday hours on any day. They go into that day's total on the timesheet and are paid at the regular rate, without counting toward overtime.
 
 ## Timesheet
-The form is a photo of the paper form, with the header and signature already on it. Because it has a signature and personal details, it is **not** in this repo. Load it once in the app under Settings → Timesheet → Choose Form Image, and it stays on the phone.
+The form is a photo of the paper form, with the header and signature already on it. Because it has a signature and personal details, it is **not** in this repo. Load it once in the app under Settings → Timesheet (from Photos or Files), and it stays on the phone.
 
 The app types the week's entries in blue Liberation Sans, using the same font, color and positions as earlier sheets. Time In is the first clock-in of the day and Time Out is the last clock-out. Any time between shifts goes in Less Lunch. The header (customer, report-to, name) is part of the photo, so changing it means replacing the image.
 - **Backup:** export a backup to Files, and restore from it.
