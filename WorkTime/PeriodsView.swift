@@ -160,7 +160,7 @@ struct DayEditView: View {
                         HStack {
                             Text("\(Fmt.time(shift.start)) – \(shift.end.map { Fmt.time($0) } ?? "Now")")
                             Spacer()
-                            Text("\(Fmt.hours(shift.hours())) h").monospacedDigit()
+                            Text("\(Fmt.hours(store.reported(shift).hours())) h").monospacedDigit()
                         }
                     }
                     .foregroundStyle(.primary)
@@ -176,7 +176,7 @@ struct DayEditView: View {
             } header: {
                 Text("Shifts")
             } footer: {
-                Text("Tap a shift to change its times. Swipe left to delete.")
+                Text("Tap a shift to change its times. Swipe left to delete. Hours and the timesheet use the rounding set in Settings.")
             }
 
             Section("Standby") {

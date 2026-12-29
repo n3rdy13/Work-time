@@ -103,8 +103,13 @@ final class TimeStore: ObservableObject {
             .sorted { $0.start < $1.start }
     }
 
+    /// A shift as it's reported: times rounded per Settings.
+    func reported(_ shift: Shift) -> Shift {
+        shift.rounded(data.settings.rounding)
+    }
+
     func workedHours(on day: Date, now: Date = Date()) -> Double {
-        shifts(on: day).reduce(0) { $0 + $1.hours(asOf: now) }
+        shifts(on: day).reduce(0) { $0 + reported($1).hours(asOf: now) }
     }
 
     func contains(_ shift: Shift) -> Bool {
@@ -172,7 +177,7 @@ final class TimeStore: ObservableObject {
         var totalStandby = 0.0
 
         for day in days {
-            let dayShifts = shifts(on: day)
+            let dayShifts = shifts(on: day).map { reported($0) }
             let standby = dayInfo(for: day).standbyHours
             let worked = dayShifts.reduce(0) { $0 + $1.hours(asOf: now) }
             totalWorked += worked
@@ -224,7 +229,7 @@ final class TimeStore: ObservableObject {
         let end = PayCalendar.addDays(7, to: start)
         let worked = data.shifts
             .filter { $0.start >= start && $0.start < end }
-            .reduce(0) { $0 + $1.hours(asOf: now) }
+            .reduce(0) { $0 + reported($1).hours(asOf: now) }
         let standby = PayCalendar.days(inPeriodStarting: start)
             .reduce(0) { $0 + dayInfo(for: $1).standbyHours }
         let holiday = PayCalendar.days(inPeriodStarting: start)

@@ -14,6 +14,7 @@ A simple time clock app with Siri support. Pay periods run Sunday through Saturd
 - **Pay Periods tab:** go back and forth between weeks. Tap any day to add, edit, or delete shifts, set standby hours, or add a note.
 - **Pay:** hourly rate, with overtime at 1.5x for hours over 40 in each Sun–Sat week. You can change all of these in Settings. An optional deductions % gives a rough take-home estimate.
 - **Standby:** tracked separately. It isn't counted in pay or overtime. On the timesheet it goes in the STANDBY column and isn't added to the totals.
+- **Rounding:** times are rounded to the nearest 15 minutes for hours, pay, the hours list and the timesheet (1–7 minutes rounds down, 8–14 rounds up). Settings can switch this to always round up, or turn it off. Actual clock times are always kept.
 - **Holiday pay:** set holiday hours on any day. They go into that day's total on the timesheet and are paid at the regular rate, without counting toward overtime.
 
 ## Timesheet

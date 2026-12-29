@@ -31,7 +31,7 @@ extension TimeStore {
 
         for day in days {
             var row = TimesheetRow()
-            let closed = shifts(on: day).filter { $0.end != nil }
+            let closed = shifts(on: day).filter { $0.end != nil }.map { reported($0) }
             let info = dayInfo(for: day)
 
             if let first = closed.first, let lastEnd = closed.compactMap({ $0.end }).max() {

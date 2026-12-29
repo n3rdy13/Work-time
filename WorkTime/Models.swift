@@ -12,6 +12,48 @@ struct Shift: Codable, Identifiable, Hashable {
     }
 }
 
+/// How clock times are rounded for hours, pay and the timesheet.
+/// The saved punches are never changed.
+enum RoundingMode: String, Codable, CaseIterable, Identifiable {
+    case off
+    case nearestQuarter
+    case upQuarter
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .off: return "Off (exact minutes)"
+        case .nearestQuarter: return "Nearest 15 min"
+        case .upQuarter: return "Always up to next 15 min"
+        }
+    }
+
+    func apply(_ date: Date) -> Date {
+        // Drop seconds first, so 8:00:20 counts as 8:00.
+        let minute = (date.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60
+        let q: Double = 15 * 60
+        switch self {
+        case .off:
+            return Date(timeIntervalSinceReferenceDate: minute)
+        case .nearestQuarter:
+            // 1–7 minutes past rounds down, 8–14 rounds up.
+            return Date(timeIntervalSinceReferenceDate: (minute / q).rounded() * q)
+        case .upQuarter:
+            return Date(timeIntervalSinceReferenceDate: (minute / q).rounded(.up) * q)
+        }
+    }
+}
+
+extension Shift {
+    func rounded(_ mode: RoundingMode) -> Shift {
+        var s = self
+        s.start = mode.apply(start)
+        if let end { s.end = max(s.start, mode.apply(end)) }
+        return s
+    }
+}
+
 /// Per-day extras: standby hours and a note.
 struct DayInfo: Codable, Hashable {
     var standbyHours: Double = 0
@@ -36,6 +78,7 @@ struct PaySettings: Codable, Hashable {
     var overtimeMultiplier: Double = 1.5
     /// Optional rough withholding estimate (taxes etc.), 0–100.
     var deductionPercent: Double = 0
+    var rounding: RoundingMode = .nearestQuarter
 
     init() {}
 
@@ -45,6 +88,7 @@ struct PaySettings: Codable, Hashable {
         overtimeAfterHours = try c.decodeIfPresent(Double.self, forKey: .overtimeAfterHours) ?? 40
         overtimeMultiplier = try c.decodeIfPresent(Double.self, forKey: .overtimeMultiplier) ?? 1.5
         deductionPercent = try c.decodeIfPresent(Double.self, forKey: .deductionPercent) ?? 0
+        rounding = try c.decodeIfPresent(RoundingMode.self, forKey: .rounding) ?? .nearestQuarter
     }
 }
 

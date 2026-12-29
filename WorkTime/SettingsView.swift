@@ -62,6 +62,11 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Picker("Round Times", selection: $settings.rounding) {
+                        ForEach(RoundingMode.allCases) { mode in
+                            Text(mode.label).tag(mode)
+                        }
+                    }
                     LabeledContent("Form Image") {
                         Text(templateLoaded ? "Loaded" : "Not loaded")
                             .foregroundStyle(templateLoaded ? .green : .orange)
@@ -70,7 +75,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Timesheet")
                 } footer: {
-                    Text("The blank form with your header and signature. It stays on this phone only.")
+                    Text("Rounding applies to the timesheet, the hours list, daily totals and pay. Your actual clock times are kept, so you can change this anytime. The form image is the blank form with your header and signature. It stays on this phone only.")
                 }
 
                 Section("Data") {
