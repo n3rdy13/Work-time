@@ -73,7 +73,8 @@ struct HoursListSnippet: View {
     }
 }
 
-struct ClockInIntent: AppIntent {
+// LiveActivityIntent lets Siri start the Live Activity while the app is closed.
+struct ClockInIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Clock In"
     static let description = IntentDescription("Starts a shift right now.")
     static let openAppWhenRun: Bool = false
@@ -87,12 +88,13 @@ struct ClockInIntent: AppIntent {
         }
         let now = Date()
         store.clockIn(at: now)
+        await ShiftActivity.shared.finish()
         let msg = "You're clocked in at \(Fmt.time(now))."
         return .result(dialog: "\(msg)")
     }
 }
 
-struct ClockOutIntent: AppIntent {
+struct ClockOutIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Clock Out"
     static let description = IntentDescription("Ends your current shift.")
     static let openAppWhenRun: Bool = false
@@ -104,6 +106,7 @@ struct ClockOutIntent: AppIntent {
         guard let closed = store.clockOut(at: now) else {
             return .result(dialog: "You're not clocked in right now.")
         }
+        await ShiftActivity.shared.finish()
         let today = store.workedHours(on: now, now: now)
         var msg = "You're clocked out at \(Fmt.time(now)). You worked \(Fmt.spoken(today)) today."
         if !PayCalendar.calendar.isDate(closed.start, inSameDayAs: now) {

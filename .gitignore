@@ -5,3 +5,4 @@ WorkTime.xcodeproj/
 DerivedData/
 .DS_Store
 WorkTimeWidget/Info.plist
+Generated/

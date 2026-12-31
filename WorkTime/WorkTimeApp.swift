@@ -16,6 +16,7 @@ struct WorkTimeApp: App {
 
 struct ContentView: View {
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         TabView {
@@ -25,6 +26,9 @@ struct ContentView: View {
                 .tabItem { Label("Pay Periods", systemImage: "calendar") }
             SettingsView()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { TimeStore.shared.updateDisplays(refresh: true) }
         }
         .sheet(item: $router.timesheet) { request in
             TimesheetView(periodStart: request.periodStart)

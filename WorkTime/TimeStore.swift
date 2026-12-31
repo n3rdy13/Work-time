@@ -1,4 +1,5 @@
 import Foundation
+import WidgetKit
 
 /// Single source of truth for the app and the Siri intents (they run in the same process).
 @MainActor
@@ -51,6 +52,18 @@ final class TimeStore: ObservableObject {
         } catch {
             print("WorkTime save failed: \(error)")
         }
+        updateDisplays()
+    }
+
+    /// Passes the current state to the widget and Live Activity. The saved hours
+    /// stay in the app's own file; the widget only gets a copy of this week.
+    func updateDisplays(refresh: Bool = false) {
+        let snapshot = WidgetSnapshot(data: data, now: Date())
+        if SharedGroup.isAvailable, SharedGroup.snapshot != snapshot {
+            SharedGroup.snapshot = snapshot
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        ShiftActivity.shared.sync(refresh: refresh)
     }
 
     /// Writes a copy of all data to a temp file for sharing/backups.
@@ -109,7 +122,8 @@ final class TimeStore: ObservableObject {
     }
 
     func workedHours(on day: Date, now: Date = Date()) -> Double {
-        shifts(on: day).reduce(0) { $0 + reported($1).hours(asOf: now) }
+        HoursRules.worked(data.shifts, startingIn: HoursRules.dayRange(day),
+                          rounding: data.settings.rounding, now: now)
     }
 
     func contains(_ shift: Shift) -> Bool {
@@ -226,18 +240,15 @@ final class TimeStore: ObservableObject {
     /// Worked hours = clocked shifts that start inside the Sun–Sat period.
     /// Standby is tracked separately and is not part of pay or overtime.
     func summary(periodStart start: Date, now: Date = Date()) -> PeriodSummary {
-        let end = PayCalendar.addDays(7, to: start)
-        let worked = data.shifts
-            .filter { $0.start >= start && $0.start < end }
-            .reduce(0) { $0 + reported($1).hours(asOf: now) }
+        let worked = HoursRules.worked(data.shifts, startingIn: HoursRules.weekRange(startingOn: start),
+                                       rounding: data.settings.rounding, now: now)
         let standby = PayCalendar.days(inPeriodStarting: start)
             .reduce(0) { $0 + dayInfo(for: $1).standbyHours }
         let holiday = PayCalendar.days(inPeriodStarting: start)
             .reduce(0) { $0 + dayInfo(for: $1).holidayHours }
 
         let s = data.settings
-        let regular = min(worked, s.overtimeAfterHours)
-        let overtime = max(0, worked - s.overtimeAfterHours)
+        let (regular, overtime, _) = HoursRules.split(worked: worked, overtimeAfter: s.overtimeAfterHours)
         let regularPay = regular * s.hourlyRate
         let overtimePay = overtime * s.hourlyRate * s.overtimeMultiplier
         // Holiday hours are paid at the regular rate and don't count toward overtime.

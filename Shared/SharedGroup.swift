@@ -4,7 +4,7 @@ import Foundation
 /// Other apps may share this group, so every key and file name starts with "worktime.".
 enum SharedGroup {
     static let id = "group.junweifu.top"
-    static let testNumberKey = "worktime.test.number"
+    static let snapshotKey = "worktime.snapshot"
 
     /// False when the signed app or extension didn't get the App Group entitlement.
     /// UserDefaults(suiteName:) gives no error in that case, so check the container instead.
@@ -16,8 +16,13 @@ enum SharedGroup {
         isAvailable ? UserDefaults(suiteName: id) : nil
     }
 
-    static var testNumber: Int? {
-        get { defaults?.object(forKey: testNumberKey) as? Int }
-        set { defaults?.set(newValue, forKey: testNumberKey) }
+    static var snapshot: WidgetSnapshot? {
+        get {
+            defaults?.data(forKey: snapshotKey).flatMap { try? JSONDecoder().decode(WidgetSnapshot.self, from: $0) }
+        }
+        set {
+            guard let newValue, let raw = try? JSONEncoder().encode(newValue) else { return }
+            defaults?.set(raw, forKey: snapshotKey)
+        }
     }
 }

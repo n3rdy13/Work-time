@@ -1,65 +1,114 @@
+import ActivityKit
 import SwiftUI
 import WidgetKit
 
 @main
 struct WorkTimeWidgets: WidgetBundle {
     var body: some Widget {
-        TestWidget()
+        WeekWidget()
+        WorkLiveActivity()
     }
 }
 
-struct TestEntry: TimelineEntry {
+// MARK: - Small widget
+
+struct WeekEntry: TimelineEntry {
     let date: Date
-    let hasGroup: Bool
-    let number: Int?
+    let status: WeekStatus?
+}
 
-    static var current: TestEntry {
-        TestEntry(date: Date(), hasGroup: SharedGroup.isAvailable, number: SharedGroup.testNumber)
+struct WeekProvider: TimelineProvider {
+    func placeholder(in context: Context) -> WeekEntry {
+        WeekEntry(date: Date(), status: WeekStatus(clockedIn: true, worked: 31.25, overtime: 0, left: 8.75))
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (WeekEntry) -> Void) {
+        let now = Date()
+        if let snapshot = SharedGroup.snapshot {
+            completion(WeekEntry(date: now, status: snapshot.status(at: now)))
+        } else {
+            completion(context.isPreview ? placeholder(in: context) : WeekEntry(date: now, status: nil))
+        }
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<WeekEntry>) -> Void) {
+        let now = Date()
+        guard let snapshot = SharedGroup.snapshot else {
+            completion(Timeline(entries: [WeekEntry(date: now, status: nil)], policy: .never))
+            return
+        }
+        var dates = [now]
+        if snapshot.status(at: now).clockedIn {
+            // Step forward every quarter hour. The app reloads this on every change.
+            let quarter: Double = 15 * 60
+            let next = (now.timeIntervalSinceReferenceDate / quarter).rounded(.down) * quarter + quarter
+            dates += (0..<64).map { Date(timeIntervalSinceReferenceDate: next + Double($0) * quarter) }
+        } else {
+            // Nothing changes until the new week starts on Sunday.
+            dates.append(PayCalendar.addDays(7, to: PayCalendar.periodStart(containing: now)))
+        }
+        completion(Timeline(entries: dates.map { WeekEntry(date: $0, status: snapshot.status(at: $0)) },
+                            policy: .atEnd))
     }
 }
 
-struct TestProvider: TimelineProvider {
-    func placeholder(in context: Context) -> TestEntry {
-        TestEntry(date: Date(), hasGroup: true, number: 123)
-    }
-
-    func getSnapshot(in context: Context, completion: @escaping (TestEntry) -> Void) {
-        completion(.current)
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<TestEntry>) -> Void) {
-        // The app asks for a reload whenever the number changes.
-        completion(Timeline(entries: [.current], policy: .never))
+struct WeekWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "worktime.week", provider: WeekProvider()) { entry in
+            WeekWidgetView(status: entry.status)
+                .containerBackground(.background, for: .widget)
+        }
+        .configurationDisplayName("Hours This Week")
+        .description("Clocked in or out, hours this week, and hours left before overtime.")
+        .supportedFamilies([.systemSmall])
     }
 }
 
-struct TestWidgetView: View {
-    let entry: TestEntry
+// MARK: - Live Activity
 
-    var body: some View {
-        VStack(spacing: 4) {
-            Text("Work Time test").font(.caption)
-            if !entry.hasGroup {
-                Text("No group access").font(.title2.bold())
-            } else if let number = entry.number {
-                Text(String(number)).font(.system(size: 52, weight: .bold, design: .rounded))
-            } else {
-                Text("No number yet").font(.title2.bold())
+struct WorkLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: WorkActivityAttributes.self) { context in
+            ActivityContentView(state: context.state, isStale: context.isStale)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Text("On the clock").font(.headline).foregroundStyle(.green)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text("Started \(Fmt.time(context.state.day.firstIn))").font(.headline)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    ClockTimer(day: context.state.day)
+                        .font(.system(size: 46, weight: .bold, design: .rounded))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
+            } compactLeading: {
+                Image(systemName: "clock.fill").foregroundStyle(.green)
+            } compactTrailing: {
+                ClockTimer(day: context.state.day)
+                    .multilineTextAlignment(.trailing)
+                    .minimumScaleFactor(0.7)
+                    .frame(maxWidth: 60)
+            } minimal: {
+                Image(systemName: "clock.fill").foregroundStyle(.green)
             }
         }
-        .multilineTextAlignment(.center)
-        .minimumScaleFactor(0.6)
-        .containerBackground(.background, for: .widget)
+        // .small is what CarPlay shows.
+        .supplementalActivityFamilies([.small])
     }
 }
 
-struct TestWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "worktime.test", provider: TestProvider()) { entry in
-            TestWidgetView(entry: entry)
+struct ActivityContentView: View {
+    @Environment(\.activityFamily) private var family
+    let state: WorkActivityAttributes.ContentState
+    let isStale: Bool
+
+    var body: some View {
+        switch family {
+        case .small: ActivitySmallView(state: state)
+        default: ActivityLockView(state: state, isStale: isStale)
         }
-        .configurationDisplayName("Work Time Test")
-        .description("Shows the test number sent from the app.")
-        .supportedFamilies([.systemSmall])
     }
 }
