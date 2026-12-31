@@ -90,6 +90,8 @@ struct SettingsView: View {
                     Text("Rounding applies to the timesheet, the hours list, daily totals and pay. Your actual clock times are kept, so you can change this anytime. The form image is the blank form with your header and signature. It stays on this phone only.")
                 }
 
+                WidgetTestSection()
+
                 Section("Data") {
                     ShareLink(item: store.exportFileURL()) {
                         Label("Export Backup", systemImage: "square.and.arrow.up")

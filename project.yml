@@ -14,6 +14,9 @@ targets:
     platform: iOS
     sources:
       - path: WorkTime
+      - path: Shared
+    dependencies:
+      - target: WorkTimeWidget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jamesw.worktime
@@ -31,3 +34,26 @@ targets:
         COMPRESS_PNG_FILES: NO
         STRIP_PNG_TEXT: NO
     scheme: {}
+  WorkTimeWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: WorkTimeWidget
+        excludes: [Info.plist]
+      - path: Shared
+    info:
+      path: WorkTimeWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Work Time
+        # An extension's version numbers must match the app's.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        # Must start with the app's bundle ID.
+        PRODUCT_BUNDLE_IDENTIFIER: com.jamesw.worktime.widget
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_PREVIEWS: NO
