@@ -151,7 +151,12 @@ final class WorkTimeTests: XCTestCase {
             .frame(width: size.width, height: size.height)
             .background(dark ? Color.black : Color.white)
             .environment(\.colorScheme, dark ? .dark : .light)
-        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
+            return XCTFail("No window scene")
+        }
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        window.windowLevel = .alert
         let host = UIHostingController(rootView: content)
         host.safeAreaRegions = []
         window.rootViewController = host

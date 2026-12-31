@@ -14,6 +14,8 @@ A simple time clock app with Siri support. Pay periods run Sunday through Saturd
 - **Pay Periods tab:** go back and forth between weeks. Tap any day to add, edit, or delete shifts, set standby hours, or add a note.
 - **Pay:** hourly rate, with overtime at 1.5x for hours over 40 in each Sun–Sat week. You can change all of these in Settings. An optional deductions % gives a rough take-home estimate.
 - **Standby:** tracked separately. It isn't counted in pay or overtime. On the timesheet it goes in the STANDBY column and isn't added to the totals.
+- **Live Activity:** starts when you clock in (in the app or with Siri) and ends when you clock out. It shows the day's worked time and first clock-in on the Lock Screen, in the Dynamic Island and in CarPlay. Apple ends a Live Activity after 8 hours, so a second card is scheduled to take over 5 minutes before that. Opening the app during a shift restarts the 8 hours.
+- **Hours This Week widget:** clocked in or out, hours this week, and hours left before overtime. Add it to the Home Screen, or to CarPlay in iPhone Settings → General → CarPlay → your car.
 - **Rounding:** times are rounded to the nearest 15 minutes for hours, pay, the hours list and the timesheet (1–7 minutes rounds down, 8–14 rounds up). Settings can switch this to always round up, or turn it off. Actual clock times are always kept.
 - **Holiday pay:** set holiday hours on any day. They go into that day's total on the timesheet and are paid at the regular rate, without counting toward overtime.
 
@@ -48,3 +50,6 @@ With these set, the workflow also produces a **WorkTime-signed** artifact. If th
 - A shift counts toward the day and week it **started** in. An overnight shift that starts Saturday counts in that week.
 - Data is stored on the phone only. Use Export Backup now and then.
 - Your old web app's data can't be imported. It lived in Safari's storage.
+
+## Widget extension
+The app needs iOS 26 or later. The widget extension shares data through the App Group `group.junweifu.top`, set in `Shared/SharedGroup.swift`; every shared key starts with `worktime.`. Only this week's shifts, the rounding setting and the overtime limit are shared, never pay. When signing, keep extensions/plugins, and keep the widget's bundle ID starting with the app's.

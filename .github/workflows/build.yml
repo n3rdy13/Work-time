@@ -166,6 +166,25 @@ jobs:
           mkdir -p /tmp/worktime-shots
           xcodebuild test -project WorkTime.xcodeproj -scheme WorkTime \
             -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY="-"
+          echo "SIM=$SIM" >> "$GITHUB_ENV"
+      # Opens the real app on a shift that began 9.5 hours ago, then leaves it,
+      # so iOS draws the Live Activity in the Dynamic Island.
+      - name: Picture of the real Live Activity
+        run: |
+          set -x
+          ID=com.jamesw.worktime
+          xcrun simctl bootstatus "$SIM" -b
+          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/WorkTime.app
+          DIR="$(xcrun simctl get_app_container "$SIM" $ID data)/Library/Application Support"
+          mkdir -p "$DIR"
+          START=$(date -u -v-570M +%Y-%m-%dT%H:%M:%SZ)
+          echo "{\"shifts\":[{\"id\":\"6F9619FF-8B86-D011-B42D-00C04FC964FF\",\"start\":\"$START\"}]}" > "$DIR/worktime.json"
+          xcrun simctl launch "$SIM" $ID
+          sleep 8
+          xcrun simctl io "$SIM" screenshot /tmp/worktime-shots/real-app.png
+          xcrun simctl launch "$SIM" com.apple.Preferences
+          sleep 6
+          xcrun simctl io "$SIM" screenshot /tmp/worktime-shots/real-island.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
